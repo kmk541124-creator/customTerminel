@@ -7,6 +7,7 @@
 #include <limits.h>
 #include <poll.h>
 #include <termios.h>
+#include <stdlib.h>
 #include <sys/ioctl.h>
 
 int main(void){
@@ -38,6 +39,7 @@ int main(void){
     }
 
     if(pid == 0){
+        setenv("TERM", "xterm-256color", 1);
         execlp("/bin/zsh", "zsh", NULL);
         _exit(1);
     }
@@ -184,6 +186,11 @@ int main(void){
                     char b = '\r';
                     write(master_fd, &b, 1);
                     index = 0;
+                }
+                else if(sdl_event.key.key == SDLK_BACKSPACE){
+                    char b = '\x7f';
+                    write(master_fd, &b, 1);
+                
                 }
             }
         }
