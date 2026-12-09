@@ -9,12 +9,26 @@
 #include <termios.h>
 #include <stdlib.h>
 #include <sys/ioctl.h>
+#include <ft2build.h>
+#include FT_FREETYPE_H
 
 int main(void){
     int col = 24;
     int row = 80;
     char grid[col][row];
-    
+
+    FT_Library lib;
+    FT_Face face;
+
+    FT_Init_FreeType(&lib);
+    FT_New_Face(lib, "fonts/Menlo.ttc", 0,&face);
+    FT_Set_Pixel_Sizes(face, 0, 16);
+
+    face->glyph->advance.x >> 6;
+    face->size->metrics.height >> 6;
+    face->size->metrics.ascender >> 6;
+
+
     int nowCol = 0;
     int nowRow = 0;
     int wrapPending = 0;
@@ -55,20 +69,79 @@ int main(void){
     SDL_Window* window;
     SDL_Renderer* render;
 
+    int cellW;
+    int cellH;
+    int baseline;
+
+    FT_Load_Char(face, 'M', FT_LOAD_RENDER);
+    cellW = face->glyph->advance.x >> 6;
+    cellH = face->size->metrics.height >> 6;
+    baseline = face->size->metrics.ascender >> 6;
+
     if(!SDL_Init(SDL_INIT_VIDEO)){
         printf("초기화 문제");
         return 0;
     }
 
-    if(!SDL_CreateWindowAndRenderer("mutty", row * 16, col * 16, 0, &window, &render)){
+    if(!SDL_CreateWindowAndRenderer("mutty", row * cellW, col * cellH, 0, &window, &render)){
         printf("만드는것 문제");
         return 0;
     }
+
+    SDL_Texture* tex[128] = {NULL};
+    int left[128]; 
+    int top[128]; 
+    int w[128];
+    int h[128];
+
+    int textureIndex = 0;
+    int rgbaIndex = 0;
+    
+
+    for(int c = 0x20; c<=0x7E; c++){
+        // 1. FreeType은 성공 시 0을 반환
+        if (FT_Load_Char(face, c, FT_LOAD_RENDER) != 0) {
+            continue;
+        }
+        FT_Bitmap* bmp = &face->glyph->bitmap;
+        left[c] = face->glyph->bitmap_left;
+        top[c]  = face->glyph->bitmap_top;
+        w[c]    = bmp->width;
+        h[c]    = bmp->rows;
+
+        if(w[c] == 0){
+            tex[c] = NULL;
+            continue;
+        } else{
+            tex[c] = SDL_CreateTexture(render, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, w[c], h[c]); 
+
+            unsigned char rgb[w[c] * h[c] * 4];
+            
+
+            for(int i = 0; i<=h[c]-1; i++){
+                for(int j = 0; j<=w[c]-1; j++){
+                    int pitch = bmp->pitch;
+                    unsigned char a = bmp->buffer[i * pitch + j];
+
+                    rgb[(i*w[c] + j)*4 + 0] = 0xFF;
+                    rgb[(i*w[c] + j)*4 + 1] = 0xFF;
+                    rgb[(i*w[c] + j)*4 + 2] = 0xFF;
+                    rgb[(i*w[c] + j)*4 + 3] = a;
+                }
+            }
+
+
+            SDL_UpdateTexture(tex[c], NULL, rgb, w[c]*4);
+            SDL_SetTextureBlendMode(tex[c], SDL_BLENDMODE_BLEND);
+        }
+    }
+
+
+
+
     SDL_StartTextInput(window);
-    SDL_SetRenderScale(render, 2, 2);
     SDL_Event sdl_event;
     int running = 1;
-
     for(int i = 0; i< col; i++){
         for(int j = 0; j < row; j++){
             grid[i][j] = ' ';
@@ -336,12 +409,15 @@ int main(void){
         SDL_RenderClear(render);
 
         SDL_SetRenderDrawColor(render, 255, 255, 255, 255);
-        for(int i = 0; i<col; i++){
-            char line[row + 1];
-            memcpy(line, grid[i], sizeof(grid[i]));
-            line[row] = '\0';
-
-            SDL_RenderDebugText(render, 0, i*8, line);
+        for(int y = 0; y<=col-1; y++){
+            for(int x = 0; x<=row-1; x++){
+                unsigned char ch = grid[y][x];
+                if(tex[ch] == NULL){
+                    continue;
+                }
+                SDL_FRect dst = { x*cellW + left[ch], y*cellH + baseline - top[ch], w[ch], h[ch]};
+                SDL_RenderTexture(render, tex[ch], NULL, &dst);
+            }
         }
 
         
