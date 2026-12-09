@@ -10,10 +10,10 @@ AI없이 제 힘으로 찾아보면서 하다보니 코드 최적화랑 이런�
 # 쓰는법
 터미널에서 Terminal.c 폴더가 있는곳으로 이동합니다 방법은 알아서 찾으시고 거기서
 ```
-clang Terminal.c -o Terminal
+clang screen.c -I/opt/homebrew/include -I/opt/homebrew/include/freetype2 -L/opt/homebrew/lib -lSDL3 -lfreetype -o screen
 ```
-을 실행하시면 확장자가 없는 그냥 Terminal로 된 폴더 나옵니다 그거 
+을 실행하시면 확장자가 없는 그냥 screen로 된 폴더 나옵니다 그거 
 ```
-./Terminal
+./screen
 ```
-실행하시면 실행됩니다 이걸 쓰고 있는 12월 3일 기준으론 없겠지만 만약 완성된다면 clang으로 완성된 Terminal도 github에 올리거나 따로 실행가능한 프로그램으로 만들것 같습니다(ghostty 개섯거라)
+실행하시면 실행됩니다 이걸 쓰고 있는 12월 3일 기준으론 없겠지만 만약 완성된다면 clang으로 완성된 screen도 github에 올리거나 따로 실행가능한 프로그램으로 만들것 같습니다(ghostty 개섯거라)
