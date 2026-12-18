@@ -13,9 +13,20 @@
 #include FT_FREETYPE_H
 
 int main(void){
+
+    typedef struct Color{unsigned char r,g,b;} Color;
+    
+    typedef struct gridSetting{
+        unsigned char str;
+        Color fg;
+        Color bg;
+        bool reverse;
+    } gridSetting;
+
+
     int col = 24;
     int row = 80;
-    char grid[col][row];
+    struct gridSetting grid[col][row];
 
     FT_Library lib;
     FT_Face face;
@@ -137,14 +148,12 @@ int main(void){
     }
 
 
-
-
     SDL_StartTextInput(window);
     SDL_Event sdl_event;
     int running = 1;
     for(int i = 0; i< col; i++){
         for(int j = 0; j < row; j++){
-            grid[i][j] = ' ';
+            grid[i][j] = (struct gridSetting){' ', 0xFF,0xFF,0xFF, 0x00, 0x00, 0x00, false};
         }
     }
 
@@ -155,6 +164,10 @@ int main(void){
     int promiterSave = 0;
     int promiterIndex = 0;
     int privateMode = 0;
+
+    Color curFg;
+    Color curBg;
+    bool curReverse = false;
 
 
     while(running){
@@ -229,6 +242,7 @@ int main(void){
                             }
                             int p0 = promiter[0]; // 첫 번째 파라미터 (없으면 0)
                             int p1 = (promiterIndex > 1) ? promiter[1] : 0; // 두 번째 파라미터
+                            int p2 = (promiterIndex > 2) ? promiter[2] : 0;// 세 번째 파라미터
                             int n = (p0 == 0) ? 1 : p0; // A~D, G, d, H의 기본값 1
 
                             if(!privateMode){
@@ -260,34 +274,45 @@ int main(void){
                                     if(p0 == 0){ // 커서부터 화면 끝까지
                                         for(int y = nowCol; y < col; y++){
                                             for(int x = (y == nowCol) ? nowRow : 0; x < row; x++){
-                                                grid[y][x] = ' ';
+                                                grid[y][x] = (struct gridSetting){' ', 0xFF,0xFF,0xFF, 0x00, 0x00, 0x00, false};
                                             }
                                         }
                                     } else if(p0 == 1){ // 화면 처음부터 커서까지
                                         for(int y = 0; y <= nowCol; y++){
                                             int end = (y == nowCol) ? nowRow : row - 1;
                                             for(int x = 0; x <= end; x++){
-                                                grid[y][x] = ' ';
+                                                grid[y][x] = (struct gridSetting){' ', 0xFF,0xFF,0xFF, 0x00, 0x00, 0x00, false};
                                             }
                                         }
                                     } else if(p0 == 2){ // 화면 전체
                                         for(int y = 0; y < col; y++){
                                             for(int x = 0; x < row; x++){
-                                                grid[y][x] = ' ';
+                                                grid[y][x] = (struct gridSetting){' ', 0xFF,0xFF,0xFF, 0x00, 0x00, 0x00, false};
                                             }
                                         }
                                     } // 3(스크롤백 지우기)은 무시
                                     break;
                                 case 'K':
                                     if(p0 == 0){ // 커서부터 줄 끝까지
-                                        for(int x = nowRow; x < row; x++) grid[nowCol][x] = ' ';
+                                        for(int x = nowRow; x < row; x++) grid[nowCol][x] = (struct gridSetting){' ', 0xFF,0xFF,0xFF, 0x00, 0x00, 0x00, false};
                                     } else if(p0 == 1){ // 줄 처음부터 커서까지
-                                        for(int x = 0; x <= nowRow; x++) grid[nowCol][x] = ' ';
+                                        for(int x = 0; x <= nowRow; x++) grid[nowCol][x] = (struct gridSetting){' ', 0xFF,0xFF,0xFF, 0x00, 0x00, 0x00, false};
                                     } else if(p0 == 2){ // 줄 전체
-                                        for(int x = 0; x < row; x++) grid[nowCol][x] = ' ';
+                                        for(int x = 0; x < row; x++) grid[nowCol][x] = (struct gridSetting){' ', 0xFF,0xFF,0xFF, 0x00, 0x00, 0x00, false};
                                     }
                                     break;
-                                default: // m 등 나머지는 무시
+                                case 'm':
+                                    if(n == 0){ // 변수명 curFg, curBg, curReverse 
+                                        curFg.r = 0xFF;
+                                        curFg.g = 0xFF;
+                                        curFg.b = 0xFF;
+
+                                        curBg.r = 0x00;
+                                        curBg.g = 0x00;
+                                        curBg.b = 0x00;
+                                        curReverse = false;
+                                    }
+                                default: // 나머지는 무시
                                     break;
                                 }
 
@@ -315,6 +340,14 @@ int main(void){
                     ESC[5;10H: 파라미터는 5와 10이고, ;로 구분, 끝글자는 H, "5행 10열로"라는 뜻
                     ESC[K: 파라미터가 없다 그러면 기본값(K는 0, A~D는 1)
                     ESC[?2004h: 앞에 붙은 ?는 private 표시, 이게 붙으면 무시
+                    ESC[31m: m의 파라미터 (한 시퀀스에 여러 개가 올 수 있어서 promiter를 전부 돔. ESC[m처럼 비어 있으면 0)
+                    0: 전부 기본값(글자 흰색, 배경 검정, 반전 끔)
+                    7: 반전 켜기, 27: 반전 끄기
+                    30~37: 글자색 0~7번, 39: 기본 글자색
+                    40~47: 배경색 0~7번, 49: 기본 배경색
+                    90~97, 100~107: 밝은 색 8~15번
+                    38;5;n / 48;5;n: 256색 중 n번 (파라미터를 3개 소비)
+                    38;2;r;g;b / 48;2;r;g;b: RGB 직접 지정 (5개 소비)
                     */
                     
                     
@@ -346,7 +379,7 @@ int main(void){
                                 nowCol = col - 1;
                             }
                         }
-                        grid[nowCol][nowRow] = c;
+                        grid[nowCol][nowRow] = (struct gridSetting){c, 0xFF,0xFF,0xFF, 0x00, 0x00, 0x00, false};
                         if(nowRow == row - 1){
                             wrapPending = 1;
                         } else {
@@ -358,10 +391,10 @@ int main(void){
                     // 4) 스크롤
                     if(nowCol >= col){
                         for(int j = 1; j<col; j++){
-                            memmove(grid[j-1], grid[j], row);
+                            memmove(grid[j-1], grid[j], row * sizeof(struct gridSetting));
                             if(j == col-1){
                                 for(int su = 0; su<row; su++){
-                                    grid[j][su] = ' ';
+                                    grid[j][su] = (struct gridSetting){' ', 0xFF,0xFF,0xFF, 0x00, 0x00, 0x00, false};
                                 }
                             }
                         }
@@ -411,7 +444,10 @@ int main(void){
         SDL_SetRenderDrawColor(render, 255, 255, 255, 255);
         for(int y = 0; y<=col-1; y++){
             for(int x = 0; x<=row-1; x++){
-                unsigned char ch = grid[y][x];
+
+
+
+                unsigned char ch = grid[y][x].str;
                 if(tex[ch] == NULL){
                     continue;
                 }
@@ -420,15 +456,27 @@ int main(void){
             }
         }
 
-        
-        // nowRow++;
-        // nowCol = 0;
-        // if(nowCol > col){
-        //     SDL_SetRenderDrawColor(render, 0,0,0,255);
-        //     SDL_RenderClear(render);
-        //     nowRow = 0;
-        //     nowCol = 0;
+        // Cell cell = grid[y][x];
+
+        // reverse: 1이면 글자색과 배경색을 서로 바꿔서 씀
+        // Color fg = cell.rev ? cell.bg : cell.fg;
+        // Color bg = cell.rev ? cell.fg : cell.bg;
+
+        // 배경색: 칸 하나 크기의 사각형을 bg색으로 채움
+        // SDL_FRect cellRect = { x * cellW, y * cellH, cellW, cellH };
+        // SDL_SetRenderDrawColor(render, bg.r, bg.g, bg.b, 255);
+        // SDL_RenderFillRect(render, &cellRect);
+
+        // 글자색: 흰색 텍스처에 fg색을 곱해서 그 색으로 그려짐
+        // unsigned char ch = cell.ch;
+        // if(tex[ch] != NULL){
+        //     SDL_SetTextureColorMod(tex[ch], fg.r, fg.g, fg.b);
+        //     SDL_FRect dst = { x*cellW + left[ch], y*cellH + baseline - top[ch], w[ch], h[ch] };
+        //     SDL_RenderTexture(render, tex[ch], NULL, &dst);
         // }
+
+
+
         SDL_RenderPresent(render);
             
         SDL_Delay(16);
